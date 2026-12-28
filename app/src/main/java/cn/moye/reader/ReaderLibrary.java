@@ -138,9 +138,9 @@ final class ReaderLibrary {
             }
             row.setText(label);
             ui.touch(row, active ? ui.round(ui.tint(), 10) : null, () -> {
-                host.close();
                 if (matchLength == 0) host.page.jump(hit.offset);
                 else host.page.showMatch(hit.offset, matchLength);
+                host.close();
             });
             return row;
         }

@@ -24,7 +24,8 @@ public final class ReaderActivity extends Activity {
     private SharedPreferences progress;
     private FrameLayout root;
     private Toast toast;
-    private boolean running;
+    private boolean enabledAuto, running, resumed;
+    private long lastFrame;
     private ReaderLibrary library;
     Book book;
     ReaderPage page;
@@ -44,6 +45,7 @@ public final class ReaderActivity extends Activity {
         for (String s : progress.getStringSet("marks", Collections.emptySet())) {
             marks.add(Integer.valueOf(s));
         }
+        enabledAuto = progress.getBoolean("automatic", false);
         ui = new ReaderTheme(this);
         root = new FrameLayout(this);
         page = new ReaderPage(this, ui, book, progress);
@@ -53,9 +55,9 @@ public final class ReaderActivity extends Activity {
         brightness();
         immersive();
         SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
-        if (!prefs.getBoolean("swipeIntro", false)) {
-            hint("上滑下一页，下滑上一页，点中间打开菜单");
-            prefs.edit().putBoolean("swipeIntro", true).apply();
+        if (!prefs.getBoolean("scrollIntro", false)) {
+            hint("上下滑动连续阅读，轻点中间打开菜单");
+            prefs.edit().putBoolean("scrollIntro", true).apply();
         }
     }
 
@@ -71,12 +73,29 @@ public final class ReaderActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (focused) immersive();
-        else if (running) pauseAuto();
+        if (page == null) return;
+        if (focused) {
+            immersive();
+            syncAuto();
+        } else suspendReading();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        syncAuto();
+    }
+
+    private void suspendReading() {
+        if (page == null) return;
+        holdAuto();
+        page.stopMotion();
+        page.saveProgress();
     }
 
     @Override protected void onPause() {
-        if (running) pauseAuto();
+        resumed = false;
+        suspendReading();
         super.onPause();
     }
 
@@ -87,7 +106,7 @@ public final class ReaderActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (running || layer == Layer.PAUSED || layer == Layer.MENU) close();
+        if (layer == Layer.PAUSED || layer == Layer.MENU) close();
         else if (layer != Layer.PAGE) menu();
         else super.onBackPressed();
     }
@@ -97,11 +116,9 @@ public final class ReaderActivity extends Activity {
         if (ui != null && ui.volume && layer == Layer.PAGE && page.ready() &&
                 (key == KeyEvent.KEYCODE_VOLUME_DOWN || key == KeyEvent.KEYCODE_VOLUME_UP)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                holdAuto();
                 page.turn(key == KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1);
-                if (running) {
-                    if (page.last()) completed();
-                    else schedule();
-                }
+                syncAuto();
             }
             return true;
         }
@@ -114,11 +131,12 @@ public final class ReaderActivity extends Activity {
         toast.show();
     }
 
+    void centerTap() {
+        if (enabledAuto) autoControls();
+        else menu();
+    }
+
     boolean interceptTap() {
-        if (running) {
-            pauseAuto();
-            return true;
-        }
         if (layer != Layer.PAGE) {
             close();
             return true;
@@ -133,7 +151,8 @@ public final class ReaderActivity extends Activity {
     }
 
     private void switchTo(Layer target) {
-        if (running) stopTimer();
+        holdAuto();
+        page.stopMotion();
         if (layer == Layer.SEARCH) {
             library.cancel();
             hideKeyboard();
@@ -144,6 +163,7 @@ public final class ReaderActivity extends Activity {
 
     void close() {
         switchTo(Layer.PAGE);
+        syncAuto();
     }
 
     int markOnPage(int start, int end) {
@@ -286,7 +306,8 @@ public final class ReaderActivity extends Activity {
             updatePage();
             menu();
         }));
-        flex(tools, ui.tool("自动翻页", "play", this::startAuto));
+        flex(tools, ui.tool(enabledAuto ? "自动调速" : "自动翻页", "play",
+            enabledAuto ? this::autoControls : this::startAuto));
         flex(tools, ui.tool("设置", "settings", () -> settings(0)));
         box.addView(tools);
         panel(box, Gravity.BOTTOM, WRAP_CONTENT);
@@ -365,6 +386,8 @@ public final class ReaderActivity extends Activity {
         body.addView(header);
         divider(body);
 
+        choices(body, "阅读", new String[]{"连续滚动", "整页翻动"}, ui.continuous ? 0 : 1,
+            v -> ui.continuous = v == 0, refresh);
         LinearLayout font = labeled(body, "字号");
         TextView minus = ui.button("A −", () -> { ui.font--; refresh.run(); });
         TextView plus = ui.button("A ＋", () -> { ui.font++; refresh.run(); });
@@ -415,75 +438,106 @@ public final class ReaderActivity extends Activity {
         brightness.setContentDescription("阅读亮度");
         flex(light, brightness);
         light.addView(follow, ui.dp(65), WRAP_CONTENT);
-        choices(body, "手势", new String[]{"上下左右", "仅左右", "仅上下"}, ui.swipeMode.ordinal(),
-            v -> ui.swipeMode = PageGesture.Mode.values()[v], refresh);
-        choices(body, "动效", new String[]{"无动画", "滑动"}, ui.slide ? 1 : 0, v -> ui.slide = v == 1, refresh);
+        if (!ui.continuous) {
+            choices(body, "手势", new String[]{"上下左右", "仅左右", "仅上下"}, ui.swipeMode.ordinal(),
+                v -> ui.swipeMode = PageGesture.Mode.values()[v], refresh);
+            choices(body, "动效", new String[]{"无动画", "滑动"}, ui.slide ? 1 : 0, v -> ui.slide = v == 1, refresh);
+        }
         choices(body, "音量键", new String[]{"系统音量", "翻页"}, ui.volume ? 1 : 0, v -> ui.volume = v == 1, refresh);
         panel(scroll, Gravity.BOTTOM, Math.min(ui.dp(511), root.getHeight() * 65 / 100));
         scroll.post(() -> scroll.scrollTo(0, scrollTo));
     }
 
-    private void stopTimer() {
+    // The user's choice survives all temporary holds, including the book's end.
+    boolean autoEnabled() { return enabledAuto; }
+
+    void holdAuto() {
+        if (!running) return;
         running = false;
         main.removeCallbacks(next);
+        page.removeCallbacks(next);
         page.setKeepScreenOn(false);
         page.setTimer(0);
     }
 
-    private void schedule() {
-        main.removeCallbacks(next);
-        long start = SystemClock.uptimeMillis();
-        page.setTimer(start);
-        main.postAtTime(next, start + ui.seconds * 1000L);
+    private boolean canAdvance() {
+        return enabledAuto && resumed && hasWindowFocus() && !isFinishing()
+            && layer == Layer.PAGE && page != null && page.ready() && !page.moving() && !page.last();
     }
 
-    private void completed() {
-        stopTimer();
-        hint("已读完");
+    void syncAuto() {
+        if (!canAdvance()) {
+            holdAuto();
+            return;
+        }
+        if (running) return;
+        running = true;
+        page.setKeepScreenOn(true);
+        lastFrame = SystemClock.uptimeMillis();
+        if (ui.continuous) {
+            page.postOnAnimation(next);
+        } else {
+            page.setTimer(lastFrame);
+            main.postAtTime(next, lastFrame + ui.seconds * 1000L);
+        }
+    }
+
+    private void setAutomatic(boolean enabled) {
+        enabledAuto = enabled;
+        progress.edit().putBoolean("automatic", enabled).apply();
+        close();
+        page.invalidate();
     }
 
     private void startAuto() {
-        close();
-        if (page.last()) {
-            completed();
-            return;
-        }
-        running = true;
-        page.setKeepScreenOn(true);
-        schedule();
-        hint("每页 " + ui.seconds + " 秒，轻点暂停或调速");
+        setAutomatic(true);
+        hint(page.last() ? "已到书末，往回翻后将自动继续" : speedLabel() + "，点中间调速或退出");
     }
 
     private void tick() {
         if (!running) return;
-        if (!hasWindowFocus() || isFinishing()) {
-            pauseAuto();
-        } else if (!page.turn(1)) {
-            stopTimer();
-        } else if (page.last()) {
-            completed();
-        } else {
-            schedule();
+        if (!canAdvance()) {
+            holdAuto();
+            return;
         }
+        if (ui.continuous) {
+            long now = SystemClock.uptimeMillis();
+            // Cap catch-up after a slow frame. Never jump forward after a suspension.
+            page.autoScroll(Math.min(100L, now - lastFrame));
+            lastFrame = now;
+            if (!page.last()) {
+                page.postOnAnimation(next);
+                return;
+            }
+        } else {
+            page.turn(1);
+        }
+        holdAuto();
+        if (page.last()) hint("已到书末，往回翻后将自动继续");
+        else syncAuto();
     }
 
-    private void pauseAuto() {
+    private String speedLabel() {
+        return (ui.continuous ? "每屏 " : "每页 ") + ui.seconds + " 秒";
+    }
+
+    private void autoControls() {
         switchTo(Layer.PAUSED);
         LinearLayout box = column();
         box.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(16));
         LinearLayout top = row();
-        TextView caption = ui.label("自动翻页已暂停", 16, ui.ink());
+        TextView caption = ui.label(ui.continuous ? "自动滚动 · 暂停中" : "自动翻页 · 暂停中", 16, ui.ink());
         caption.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         caption.setTypeface(Typeface.DEFAULT_BOLD);
         flex(top, caption);
-        TextView interval = ui.label("每页 " + ui.seconds + " 秒", 14, ui.primary());
+        TextView interval = ui.label(speedLabel(), 14, ui.primary());
         top.addView(interval, WRAP_CONTENT, ui.dp(44));
         box.addView(top);
         LinearLayout speed = row();
         Adjustment change = value -> {
             ui.seconds = value + 3;
             ui.save();
-            interval.setText("每页 " + ui.seconds + " 秒");
+            interval.setText(speedLabel());
         };
         SeekBar seek = slider(60 - ui.seconds, 57, v -> change.change(57 - v), null);
         seek.setContentDescription("自动翻页速度");
@@ -498,8 +552,9 @@ public final class ReaderActivity extends Activity {
         }));
         box.addView(speed);
         LinearLayout actions = row();
-        flex(actions, ui.button("退出自动翻页", this::close));
-        flex(actions, choice("继续", true, this::startAuto));
+        actions.addView(ui.button("退出自动翻页", () -> setAutomatic(false)), ui.dp(108), WRAP_CONTENT);
+        flex(actions, ui.button("阅读菜单", this::menu));
+        flex(actions, choice("继续", true, this::close));
         box.addView(actions);
         panel(box, Gravity.BOTTOM, WRAP_CONTENT);
     }

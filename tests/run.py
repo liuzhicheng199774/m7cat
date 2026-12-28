@@ -32,8 +32,9 @@ if __name__ == "__main__":
     with TemporaryDirectory(dir=BUILD) as tmp:
         subprocess.run([tools / "javac", "-J-Dfile.encoding=UTF-8", "--release", "8", "-encoding", "UTF-8",
                         "-d", tmp, "-sourcepath", SOURCE, ROOT / "tests" / "ImportTests.java",
-                        ROOT / "tests" / "GestureTests.java"],
+                        ROOT / "tests" / "GestureTests.java", ROOT / "tests" / "ScrollTests.java"],
                        check=True)
         subprocess.run([tools / "java", "-cp", tmp, "cn.moye.reader.GestureTests"], check=True)
+        subprocess.run([tools / "java", "-cp", tmp, "cn.moye.reader.ScrollTests"], check=True)
         subprocess.run([tools / "java", "-Xmx96m", "-Dfile.encoding=UTF-8", "-cp", tmp,
                         "cn.moye.reader.ImportTests", FIXTURES, tmp], check=True)

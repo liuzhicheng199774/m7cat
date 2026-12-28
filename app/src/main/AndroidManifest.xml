@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="cn.moye.reader" android:versionCode="2" android:versionName="1.1.0">
+    package="cn.moye.reader" android:versionCode="3" android:versionName="1.2.0">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <application android:label="本地翻页阅读器" android:icon="@drawable/ic_book"
         android:allowBackup="false" android:fullBackupContent="false"

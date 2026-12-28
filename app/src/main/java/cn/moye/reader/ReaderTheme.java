@@ -18,7 +18,7 @@ final class ReaderTheme {
     private final SharedPreferences prefs;
     int paper, font, line, margin, light, seconds;
     PageGesture.Mode swipeMode;
-    boolean night, slide, volume;
+    boolean night, slide, volume, continuous;
 
     ReaderTheme(Context context) {
         this.context = context;
@@ -30,6 +30,7 @@ final class ReaderTheme {
         margin = prefs.getInt("margin", 1);
         light = prefs.getInt("light", -1);
         seconds = prefs.getInt("seconds", 12);
+        continuous = prefs.getBoolean("continuous", true);
         slide = prefs.getBoolean("slide", true);
         swipeMode = PageGesture.Mode.valueOf(prefs.getString("swipeMode", PageGesture.Mode.BOTH.name()));
         volume = prefs.getBoolean("volume", false);
@@ -39,7 +40,7 @@ final class ReaderTheme {
         prefs.edit().putInt("paper", paper).putBoolean("night", night).putInt("font", font)
             .putInt("line", line).putInt("margin", margin).putInt("light", light)
             .putInt("seconds", seconds).putBoolean("slide", slide).putBoolean("volume", volume)
-            .putString("swipeMode", swipeMode.name()).apply();
+            .putBoolean("continuous", continuous).putString("swipeMode", swipeMode.name()).apply();
     }
 
     int palette() { return night ? 3 : paper; }
