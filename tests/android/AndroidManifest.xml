@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.moye.check">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
+    <application android:label="阅读器自动化测试"/>
+    <instrumentation android:name="cn.moye.reader.Smoke" android:targetPackage="cn.moye.reader" />
+</manifest>
