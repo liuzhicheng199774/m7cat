@@ -1,0 +1,4 @@
+interface:
+  display_name: "阅读器 · 变更审查"
+  short_description: "审查阅读器改动对离线边界、阅读数据、自动续读和分发的影响"
+  default_prompt: "使用 $m7cat-review 对比基线和本次改动，优先报告可复现的风险。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "阅读器 · 需求迭代"
+  short_description: "从用户场景梳理验收标准，拆分阅读器改动并验证历史兼容性"
+  default_prompt: "使用 $m7cat-develop 按本次需求完成阅读器迭代，列出验收结果和未验证项。"

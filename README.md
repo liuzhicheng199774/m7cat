@@ -60,6 +60,16 @@ Android 集成测试会安装测试包、写入测试书并重置偏好。仅在
 
 [功能范围](docs/PRODUCT.md) · [交互设计](docs/DESIGN.md) · [测试计划](docs/TEST-PLAN.md) · [实测记录](docs/TEST-RESULTS.md)
 
+## 参与研发
+
+[![Reader CI](https://github.com/liuzhicheng199774/m7cat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/liuzhicheng199774/m7cat/actions/workflows/ci.yml)
+
+提出需求时描述当前体验、期望结果和交付范围即可。AI 助手从 [AGENTS.md](AGENTS.md) 开始，按 [贡献指南](CONTRIBUTING.md) 完成需求分析、设计、开发、验收和审查。仓库包含开发、测试、审查与发布四个 Skill。
+
+日常开发在 Windows 上首次运行 `python scripts/check.py --setup`，以后运行 `python scripts/check.py`。该命令执行仓库检查、自动化回归、临时签名构建和 APK 校验，保留现有正式包与签名。使用 JDK 17 时可运行 `python scripts/check.py --quick` 跳过 APK 构建。设备测试另行执行。
+
+[路线图](docs/ROADMAP.md) · [需求归档](docs/requirements/README.md) · [架构](docs/ARCHITECTURE.md) · [编码规范](docs/CODING-STANDARDS.md) · [发布与回退](docs/RELEASE.md)
+
 ## 开源
 
 本项目采用 [Apache License 2.0](LICENSE)，提供 [NOTICE](NOTICE) 和[再分发说明](docs/DISTRIBUTION.md)。代码、绘图和文档在 AI 辅助下制作。APK 内可从「＋ 导入 → 隐私与开源许可」查看许可全文、内容来源和隐私说明。

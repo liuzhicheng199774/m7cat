@@ -1,0 +1,4 @@
+interface:
+  display_name: "阅读器 · 版本交付"
+  short_description: "区分源码推送和应用发布，核对签名、升级兼容性及下载包摘要"
+  default_prompt: "使用 $m7cat-release 检查本次交付条件，只执行已授权的提交、推送或发布操作。"

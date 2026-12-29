@@ -1,0 +1,4 @@
+interface:
+  display_name: "阅读器 · 测试验收"
+  short_description: "按需求独立设计回归用例，区分本地、模拟器与鸿蒙真机证据"
+  default_prompt: "使用 $m7cat-test 从原始需求设计并执行本次迭代的回归测试。"

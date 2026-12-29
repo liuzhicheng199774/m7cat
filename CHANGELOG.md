@@ -1,5 +1,11 @@
 # 版本记录
 
+## 工程更新 · 沿用 v1.2.0 安装包
+
+- 加入 [AI 研发入口](AGENTS.md)、需求和决策记录、[贡献指南](CONTRIBUTING.md)、四个项目 Skill 与 GitHub 协作模板。
+- 日常检查与 GitHub Actions 共用 `python scripts/check.py`，在临时目录构建和验证 APK。正式发布可用 `python tests/check_release.py --official` 核对升级证书。
+- 本次仅更新研发流程与构建工具，未变更阅读器功能、应用版本或已发布文件。
+
 ## [1.2.0](https://github.com/liuzhicheng199774/m7cat/releases/tag/v1.2.0) · 2026-12-29
 
 - 默认使用连续滚动。拖动时正文跟随手指，松手后惯性滑行，可停在任意位置，跨章时同屏显示前后两章。支持鼠标滚轮和触摸打断惯性。
