@@ -86,7 +86,7 @@ def build_apk(out, apk_path, sign):
     key, password = sign / "moye.p12", sign / "password"
     if not key.exists() and not password.exists():
         password.write_text(secrets.token_hex(32), encoding="ascii")
-        run(JDK / "bin/keytool.exe", "-genkeypair", "-alias", "moye", "-storetype", "PKCS12",
+        run(JDK / "bin/keytool.exe", "-J-Dfile.encoding=UTF-8", "-genkeypair", "-alias", "moye", "-storetype", "PKCS12",
             "-keystore", key, "-storepass:file", password, "-keyalg", "RSA", "-keysize", "3072",
             "-validity", "12000", "-dname", "CN=Moye Local Reader")
     if not key.is_file() or not password.is_file():

@@ -1,8 +1,13 @@
 """Negative controls for the development and release checks."""
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
-from check_project import MANIFEST, ROOT, SECRETS, check_manifest, missing_links, private_file
+from check_project import MANIFEST, ROOT, SECRETS, audit, check_manifest, missing_links, private_file
 from check_release import OFFICIAL_CERT, check_signer
 
 
@@ -20,6 +25,23 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(list(missing_links("docs/test.md", md, files)), [])
         files.remove("docs/screens/one.png")
         self.assertEqual(list(missing_links("docs/test.md", md, files)), ["docs/screens/one.png"])
+
+    def test_partial_staging(self):
+        # A later edit of the working copy must not hide credentials in the index.
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with TemporaryDirectory() as folder, patch.dict(os.environ, clean_env, clear=True):
+            repo = Path(folder)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            manifest = repo / MANIFEST
+            manifest.parent.mkdir(parents=True)
+            manifest.write_bytes((ROOT / MANIFEST).read_bytes())
+            note = repo / "note.md"
+            note.write_bytes(b"ghp_" + b"x" * 36)
+            subprocess.run(["git", "-c", "core.autocrlf=false", "add", "--", MANIFEST, note.name],
+                           cwd=repo, check=True)
+            note.write_bytes(b"clean")
+            with self.assertRaisesRegex(SystemExit, "possible credential in staged note.md"):
+                audit(repo)
 
     def test_permissions(self):
         manifest = ElementTree.parse(ROOT / MANIFEST).getroot()

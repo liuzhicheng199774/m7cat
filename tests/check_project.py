@@ -42,28 +42,42 @@ def missing_links(name, content, files):
             yield target
 
 
-def audit():
-    names = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode("utf-8")
-    files = set(names.rstrip("\0").split("\0"))
-    errors = list(check_manifest(ElementTree.parse(ROOT / MANIFEST).getroot()))
+def file_errors(name, data, files, prefix=""):
+    if SECRETS.search(data):
+        yield f"possible credential in {prefix}{name}"
+    if name == MANIFEST:
+        yield from check_manifest(ElementTree.fromstring(data))
+    if name.endswith(".md"):
+        content = data.decode("utf-8")
+        for target in missing_links(name, content, files):
+            yield f"{prefix}{name}: untracked link target {target}"
+        if name.startswith(".agents/skills/") and name.endswith("/SKILL.md"):
+            skill = PurePosixPath(name).parent.name
+            if not content.startswith(f"---\nname: {skill}\ndescription: ") or "\n---\n" not in content:
+                yield f"check skill metadata: {prefix}{name}"
+
+
+def audit(root=ROOT):
+    def paths(*args):
+        names = subprocess.check_output(["git", *args, "-z"], cwd=root).decode("utf-8")
+        return set(filter(None, names.split("\0")))
+
+    files = paths("ls-files")
+    errors = [] if MANIFEST in files else ["missing tracked Android manifest"]
+    # Inspect both versions of partially staged files before they reach a public remote.
+    partial = paths("ls-files", "--modified") & paths("diff", "--cached", "--name-only", "--no-renames")
     for name in sorted(files):
-        path = ROOT / name
+        path = root / name
         if private_file(name):
             errors.append(f"private or generated path tracked: {name}")
             continue
         if not path.is_file() or path.is_symlink():
             errors.append(f"missing or non-regular file: {name}")
             continue
-        data = path.read_bytes()
-        if SECRETS.search(data):
-            errors.append(f"possible credential in {name}")
-        if name.endswith(".md"):
-            content = data.decode("utf-8")
-            errors.extend(f"{name}: untracked link target {target}" for target in missing_links(name, content, files))
-            if name.startswith(".agents/skills/") and name.endswith("/SKILL.md"):
-                skill = path.parent.name
-                if not content.startswith(f"---\nname: {skill}\ndescription: ") or "\n---\n" not in content:
-                    errors.append(f"check skill metadata: {name}")
+        errors.extend(file_errors(name, path.read_bytes(), files))
+        if name in partial:
+            staged = subprocess.check_output(["git", "cat-file", "blob", ":" + name], cwd=root)
+            errors.extend(file_errors(name, staged, files, "staged "))
     if errors:
         raise SystemExit("\n".join("FAIL " + message for message in errors))
     print(f"PASS project checks ({len(files)} tracked files)", flush=True)
